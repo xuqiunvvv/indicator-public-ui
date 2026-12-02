@@ -270,22 +270,25 @@ export function buildIndicatorRequests(indicators, options = {}, context = {}) {
           validateExpression(express, fields); return { FilterType:'express', Express:express };
         });
         const first = members[0];
-        const securityBrowser = first.profile === 'security-browser';
-        if (first.profile && !securityBrowser && (sorts.length || filters.length)) throw Error('此 API 未确认支持通用排序或筛选，请勿传入 Sorts 或 Filters');
-        // Generated placeholders are for copying/editing. Explicit sort/filter input keeps its existing validation and empty-array behavior.
+        if (first.profile && first.profile !== 'security-browser' && (sorts.length || filters.length)) throw Error('此 API 未确认支持通用排序或筛选，请勿传入 Sorts 或 Filters');
+        // Placeholders belong to the JSON template for every API.
+        const commonFields = {
+          GilCodes: first.scope.GilCodes ?? [],
+          Page: null,
+          Sorts: options.sorts === undefined ? [{Field:'',Sort:'desc'}] : sorts,
+          Filters: options.filters === undefined ? [{FilterType:'express',Express:''}] : filters,
+        };
         let body = {
           ApiName:first.api, WriteType:'json2', Version:'2', Compress:false, ...first.scope,
           IndicatorExps:expressions,
+          ...commonFields,
         };
-        if (securityBrowser || !first.profile) {
-          if (securityBrowser && !own(first.scope,'GilCodes')) body.GilCodes = [];
-          body.Page = null;
-          body.Sorts = securityBrowser && options.sorts === undefined ? [{Field:'',Sort:'desc'}] : sorts;
-          body.Filters = securityBrowser && options.filters === undefined ? [{FilterType:'express',Express:''}] : filters;
+        if (typeof first.adapter === 'function') {
+          const adapted = first.adapter({ body:copy(body), indicators:members.map(m => copy(m.item)) });
+          if (!adapted || typeof adapted !== 'object' || Array.isArray(adapted)) throw Error('API 协议未生成有效请求体');
+          body = { ...commonFields, ...adapted };
         }
-        if (typeof first.adapter === 'function') body = first.adapter({ body:copy(body), indicators:members.map(m => copy(m.item)) });
         jsonValue(body);
-        if (!body || typeof body !== 'object' || Array.isArray(body)) throw Error('API 协议未生成有效请求体');
         requests.push({ body, instanceIds:members.map(m => m.instanceId) });
       } catch(e) { fail(members[0], e); }
     }

@@ -1,4 +1,4 @@
-import {openRequestBuilder} from './request-builder-ui.js';
+import {openRequestBuilder} from './request-builder-ui.js?v=122';
 import {maintenanceForSelection} from './model.js';
 import { filterRows, pageRows, validateSnapshot } from './model.js';
 const $ = (s) => document.querySelector(s);
